@@ -1,0 +1,386 @@
+{% assign product = closest.product %}
+
+{% if product %}
+
+{% assign color_option_index = nil %}
+{% assign color_option_position = nil %}
+{% for option in product.options %}
+  {% assign option_downcase = option | downcase %}
+  {% if option_downcase == "color" or option_downcase == "colour" %}
+    {% assign color_option_index = forloop.index0 %}
+    {% assign color_option_position = forloop.index %}
+  {% endif %}
+{% endfor %}
+
+{% if color_option_index != nil %}
+
+{% assign seen_colors = "" %}
+
+<div class="csp-wrapper">
+
+  <div class="csp-label-row">
+    <span class="csp-label-text">Color</span>
+    <span class="csp-selected-name">Select a color</span>
+  </div>
+
+  <div class="csp-swatches">
+    {% for variant in product.variants %}
+
+      {% if color_option_index == 0 %}
+        {% assign variant_color = variant.option1 %}
+      {% elsif color_option_index == 1 %}
+        {% assign variant_color = variant.option2 %}
+      {% else %}
+        {% assign variant_color = variant.option3 %}
+      {% endif %}
+
+      {% assign color_slug = variant_color | downcase | replace: " ", "-" %}
+      {% unless seen_colors contains color_slug %}
+        {% assign seen_colors = seen_colors | append: color_slug | append: "," %}
+
+        {% assign color_available = false %}
+        {% for v in product.variants %}
+          {% if color_option_index == 0 %}
+            {% assign v_color = v.option1 %}
+          {% elsif color_option_index == 1 %}
+            {% assign v_color = v.option2 %}
+          {% else %}
+            {% assign v_color = v.option3 %}
+          {% endif %}
+          {% if v_color == variant_color and v.available %}
+            {% assign color_available = true %}
+          {% endif %}
+        {% endfor %}
+
+        <div class="csp-swatch-wrap">
+          <button
+            class="csp-swatch {% unless color_available %}csp-swatch--unavailable{% endunless %}"
+            data-color="{{ variant_color }}"
+            data-color-index="{{ color_option_index }}"
+            style="background-color: {{ variant_color | downcase }};"
+            title="{{ variant_color }}"
+            {% unless color_available %}disabled{% endunless %}
+          >
+            <span class="csp-swatch-slash"></span>
+          </button>
+          <span class="csp-swatch-name">{{ variant_color }}</span>
+        </div>
+
+      {% endunless %}
+    {% endfor %}
+  </div>
+
+</div>
+
+<style>
+
+/* ─── HIDE ONLY COLOR ROW FROM DEFAULT THEME ─── */
+.product-form__input:has(label[for*="option{{ color_option_position }}"]),
+.product-form__input:nth-child({{ color_option_position }}),
+fieldset.js-enabled:nth-of-type({{ color_option_position }}),
+variant-selects .product-form__input:nth-of-type({{ color_option_position }}) {
+  display: none !important;
+}
+
+/* ─── WRAPPER ─── */
+.csp-wrapper {
+  margin-top: 20px;
+  font-family: inherit;
+}
+
+/* ─── LABEL ROW ─── */
+.csp-label-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.csp-label-text {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #111;
+}
+
+.csp-label-text::after {
+  content: ":";
+}
+
+.csp-selected-name {
+  font-size: 13px;
+  font-weight: 400;
+  color: #555;
+  transition: color 0.2s ease;
+}
+
+.csp-selected-name.csp-selected-name--active {
+  color: #111;
+  font-weight: 500;
+}
+
+/* ─── SWATCH GRID ─── */
+.csp-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* ─── SWATCH WRAP ─── */
+.csp-swatch-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+/* ─── SWATCH BUTTON ─── */
+.csp-swatch {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  outline: 2px solid #e0e0e0;
+  outline-offset: 2px;
+  cursor: pointer;
+  transition: outline-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  padding: 0;
+  overflow: hidden;
+  background-clip: content-box;
+}
+
+.csp-swatch:hover {
+  outline-color: #999;
+  transform: scale(1.1);
+}
+
+.csp-swatch.csp-swatch--active {
+  outline-color: #111;
+  outline-width: 2.5px;
+  transform: scale(1.1);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+}
+
+/* ─── UNAVAILABLE ─── */
+.csp-swatch--unavailable {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.csp-swatch--unavailable:hover {
+  transform: none;
+  outline-color: #e0e0e0;
+}
+
+.csp-swatch-slash {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 130%;
+  height: 1.5px;
+  background: rgba(0,0,0,0.4);
+  transform: translate(-50%, -50%) rotate(-45deg);
+  display: none;
+  pointer-events: none;
+}
+
+.csp-swatch--unavailable .csp-swatch-slash {
+  display: block;
+}
+
+/* ─── SWATCH NAME ─── */
+.csp-swatch-name {
+  font-size: 10px;
+  color: #888;
+  text-align: center;
+  white-space: nowrap;
+  max-width: 48px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+</style>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+  const allVariants      = {{ product.variants | json }};
+  const colorOptionIndex = {{ color_option_index }};
+  const colorOptionPos   = {{ color_option_position }};
+
+  let selectedOptions = getCurrentOptionsFromURL() || getDefaultOptions();
+
+  /* ── AUTO SELECT FIRST AVAILABLE ── */
+  const firstAvailable = document.querySelector(".csp-swatch:not(.csp-swatch--unavailable)");
+  if (firstAvailable) activateSwatch(firstAvailable, false);
+
+  attachSwatchEvents();
+
+  /* ATTACH EVENTS*/
+  function attachSwatchEvents() {
+    document.querySelectorAll(".csp-swatch:not(.csp-swatch--unavailable)").forEach(swatch => {
+      swatch.addEventListener("click", function () {
+        activateSwatch(this, true);
+      });
+    });
+  }
+
+  /* ACTIVATE SWATCH */
+  function activateSwatch(swatch, updateURL) {
+    const clickedColor = swatch.dataset.color;
+    selectedOptions[colorOptionIndex] = clickedColor;
+
+    const matchedVariant = findBestVariant(selectedOptions);
+    if (!matchedVariant) return;
+
+    selectedOptions = [
+      matchedVariant.option1,
+      matchedVariant.option2,
+      matchedVariant.option3
+    ];
+
+    /* ── UI: ACTIVE STATE ── */
+    document.querySelectorAll(".csp-swatch").forEach(s => s.classList.remove("csp-swatch--active"));
+    swatch.classList.add("csp-swatch--active");
+
+    const selectedName = document.querySelector(".csp-selected-name");
+    if (selectedName) {
+      selectedName.textContent = clickedColor;
+      selectedName.classList.add("csp-selected-name--active");
+    }
+
+    /* ── SYNC THEME ── */
+    syncTheme(matchedVariant);
+
+    /* ── URL ── */
+    if (updateURL) {
+      const url = new URL(window.location.href);
+      url.searchParams.set("variant", matchedVariant.id);
+      window.history.replaceState({}, '', url);
+    }
+  }
+
+  /* SYNC THEME */
+  function syncTheme(variant) {
+
+    /* ── 1. DIRECT VARIANT ID INPUT ── */
+    const variantInput = document.querySelector('input[name="id"][ref="variantId"], input[name="id"]');
+    if (variantInput) {
+      variantInput.value = variant.id;
+      variantInput.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    /* ── 2. SHOPIFY SECTION RENDERING API ── */
+    const sectionId = getSectionId();
+    if (sectionId) {
+      fetch(`${window.location.pathname}?variant=${variant.id}&section_id=${sectionId}`)
+        .then(res => res.text())
+        .then(html => {
+          const parser     = new DOMParser();
+          const doc        = parser.parseFromString(html, "text/html");
+          const newSection = doc.querySelector(`#shopify-section-${sectionId}`);
+          const oldSection = document.querySelector(`#shopify-section-${sectionId}`);
+
+          if (newSection && oldSection) {
+            oldSection.innerHTML = newSection.innerHTML;
+
+            /* RE-ATTACH SWATCH EVENTS after DOM replacement */
+            attachSwatchEvents();
+
+            /* RESTORE ACTIVE STATE */
+            const currentColor = selectedOptions[colorOptionIndex];
+            document.querySelectorAll(".csp-swatch").forEach(s => {
+              if (s.dataset.color === currentColor) {
+                s.classList.add("csp-swatch--active");
+              }
+            });
+
+            /* RESTORE SELECTED NAME LABEL */
+            const restoredName = document.querySelector(".csp-selected-name");
+            if (restoredName) {
+              restoredName.textContent = currentColor;
+              restoredName.classList.add("csp-selected-name--active");
+            }
+          }
+        })
+        .catch(err => console.warn("CSP section render failed:", err));
+    }
+  }
+
+  /* GET SECTION ID */
+  function getSectionId() {
+    /* METHOD 1: read from the theme's own hidden section-id input */
+    const sectionInput = document.querySelector('input[name="section-id"]');
+    if (sectionInput?.value) return sectionInput.value;
+
+    /* METHOD 2: walk up DOM from product form */
+    const form = document.querySelector("form[action*='/cart/add']");
+    let el = form;
+    while (el) {
+      if (el.id?.startsWith("shopify-section-")) {
+        return el.id.replace("shopify-section-", "");
+      }
+      el = el.parentElement;
+    }
+
+    return null;
+  }
+
+  /* VARIANT MATCHING */
+  function findBestVariant(options) {
+    const color = options[colorOptionIndex];
+
+    /* 1. EXACT MATCH */
+    const exact = allVariants.find(v =>
+      v.option1 === options[0] &&
+      v.option2 === options[1] &&
+      v.option3 === options[2]
+    );
+    if (exact) return exact;
+
+    /* 2. COLOR + AVAILABLE SIZE */
+    const colorAvailable = allVariants.find(v =>
+      getOptionByIndex(v, colorOptionIndex) === color && v.available
+    );
+    if (colorAvailable) return colorAvailable;
+
+    /* 3. COLOR ONLY */
+    return allVariants.find(v =>
+      getOptionByIndex(v, colorOptionIndex) === color
+    );
+  }
+
+  function getOptionByIndex(variant, index) {
+    if (index === 0) return variant.option1;
+    if (index === 1) return variant.option2;
+    return variant.option3;
+  }
+
+  function getDefaultOptions() {
+    const first = allVariants[0];
+    return [first.option1, first.option2, first.option3];
+  }
+
+  function getCurrentOptionsFromURL() {
+    const params    = new URLSearchParams(window.location.search);
+    const variantId = params.get("variant");
+    if (!variantId) return null;
+    const v = allVariants.find(v => String(v.id) === variantId);
+    return v ? [v.option1, v.option2, v.option3] : null;
+  }
+
+});
+</script>
+
+{% endif %}
+{% endif %}
+
+{% schema %}
+{
+  "name": "Color Swatches Pro",
+  "target": "section",
+  "settings": []
+}
+{% endschema %}
